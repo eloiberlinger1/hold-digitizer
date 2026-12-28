@@ -12,7 +12,8 @@ from .dataset import HoldFolder, new_metadata, read_metadata, write_json
 from .engines import get_engine
 from .errors import DigitizerError
 from .export import export_glb
-from .textures import average_color, prepare_texture
+from .glb import Glb
+from .textures import prepare_texture
 
 PHOTO_SUFFIXES = {".heic", ".heif", ".jpg", ".jpeg", ".png", ".dng"}
 RECOMMENDED_PHOTOS = 30
@@ -77,7 +78,7 @@ def generate_hold(
     clean_blend(blender, imported, draft.blend)
     imported.unlink()
     export_glb(draft.blend, draft.glb, blender, settings.copyright)
-    color = average_color(draft.texture)
+    color = Glb(draft.glb).surface_color()
     metadata = new_metadata(hold_id, color=color, **info)
     # A new scan replaces the model, not what people already found out about the hold.
     kept = set(previous) - {"id", "hold_id", "last_update", "color_of_scan", "status", *info}

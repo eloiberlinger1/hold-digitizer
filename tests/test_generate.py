@@ -9,7 +9,11 @@ from hold_digitizer.config import Settings
 from hold_digitizer.dataset import METADATA_KEYS, new_metadata, normalize_hold_id
 from hold_digitizer.engines import RawModel, apple
 from hold_digitizer.errors import DigitizerError
-from hold_digitizer.textures import average_color
+
+
+class FakeGlb:
+    def surface_color(self):
+        return "#C86432"
 
 
 class FakeEngine:
@@ -39,6 +43,7 @@ def setup(tmp_path, monkeypatch):
     monkeypatch.setattr(generate, "run_script", lambda *a, produces, **k: produces.touch())
     monkeypatch.setattr(generate, "clean_blend", lambda blender, source, out: out.touch())
     monkeypatch.setattr(generate, "export_glb", lambda blend, glb, *a: glb.touch())
+    monkeypatch.setattr(generate, "Glb", lambda path: FakeGlb())
     settings = Settings(tmp_path / "holds", tmp_path / "work", "", "")
     return photos, settings, engine
 
@@ -91,13 +96,6 @@ def test_bad_hold_ids(bad):
 def test_hold_id_is_padded():
     assert normalize_hold_id("31") == "0000000031"
     assert new_metadata("0000000031")["hold_id"] == "0000000031"
-
-
-def test_average_color_ignores_unused_black(tmp_path):
-    image = Image.new("RGB", (10, 10))
-    image.paste((10 * 16, 32, 48), (0, 0, 5, 10))
-    image.save(tmp_path / "t.png")
-    assert average_color(tmp_path / "t.png") == "#A02030"
 
 
 def test_apple_engine_explains_non_mac(monkeypatch):

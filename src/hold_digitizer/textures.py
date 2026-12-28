@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-import json
+import re
 import shutil
-import struct
 import subprocess
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageStat
+from PIL import Image, ImageStat
 
 from .errors import DigitizerError
 
@@ -52,39 +51,21 @@ def compress_png(path: Path, *, max_bytes: int) -> None:
     path.write_bytes(best)
 
 
-def average_color(path: Path) -> str:
-    """Average colour as '#RRGGBB', ignoring the near-black unused areas of the texture."""
-    with Image.open(path) as image:
-        rgb = image.convert("RGB")
-    red, green, blue = rgb.split()
-    brightest = ImageChops.lighter(ImageChops.lighter(red, green), blue)
-    mask = brightest.point(lambda value: 255 if value > 10 else 0)
-    if mask.getbbox() is None:
+def average_color(image: Image.Image, mask: Image.Image | None = None) -> str:
+    """Average colour as '#RRGGBB', over the white part of the mask if there is one."""
+    if mask is not None and mask.getbbox() is None:
         mask = None
-    mean = ImageStat.Stat(rgb, mask).mean
+    mean = ImageStat.Stat(image.convert("RGB"), mask).mean
     return "#" + "".join(f"{round(channel):02X}" for channel in mean)
 
 
-def read_glb_header(path: Path) -> tuple[dict, int]:
-    """Return the JSON part of a GLB and the offset where its binary data starts."""
-    data = path.read_bytes()
-    if len(data) < 20 or data[:4] != b"glTF":
-        raise DigitizerError(f"{path} is not a GLB file")
-    length = struct.unpack("<I", data[12:16])[0]
-    return json.loads(data[20 : 20 + length]), 20 + length + 8
-
-
-def extract_glb_texture(glb: Path, destination: Path) -> None:
-    """Save the colour texture embedded in a GLB as a PNG."""
-    gltf, start = read_glb_header(glb)
-    try:
-        material = gltf["materials"][0]["pbrMetallicRoughness"]
-        texture = gltf["textures"][material["baseColorTexture"]["index"]]
-        image = gltf["images"][texture["source"]]
-        view = gltf["bufferViews"][image["bufferView"]]
-    except (KeyError, IndexError):
-        raise DigitizerError(f"{glb} has no colour texture on its first material") from None
-    if image.get("mimeType") != "image/png":
-        raise DigitizerError(f"{glb} has a {image.get('mimeType')} texture, expected PNG")
-    offset = start + view.get("byteOffset", 0)
-    destination.write_bytes(glb.read_bytes()[offset : offset + view["byteLength"]])
+def parse_color(value: str) -> str:
+    """Accept 'ff8800', '#FF8800' or '#f80' and return '#FF8800'."""
+    if not isinstance(value, str):
+        raise DigitizerError(f"Not a hex colour: {value!r}")
+    digits = value.strip().lstrip("#")
+    if len(digits) == 3:
+        digits = "".join(digit * 2 for digit in digits)
+    if not re.fullmatch(r"[0-9a-fA-F]{6}", digits):
+        raise DigitizerError(f"Not a hex colour: {value!r}")
+    return f"#{digits.upper()}"
