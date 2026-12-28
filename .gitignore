@@ -1,0 +1,52 @@
+# Generated holds, scans and photos never belong in this repo.
+# Photos contain GPS coordinates; finished holds go to the Hugging Face dataset.
+/holds/
+/work/
+*.heic
+*.HEIC
+*.heif
+*.HEIF
+*.jpg
+*.JPG
+*.jpeg
+*.png
+*.PNG
+*.dng
+*.DNG
+*.glb
+*.gltf
+*.obj
+*.mtl
+*.usda
+*.usdc
+*.usdz
+*.blend
+*.blend[0-9]*
+*.zip
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+dist/
+build/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Swift
+.build/
+.swiftpm/
+
+# Misc
+.DS_Store
+.idea/
+.vscode/
+*.log
