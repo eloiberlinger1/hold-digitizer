@@ -1,0 +1,19 @@
+name: Swift
+# GitHub has few macOS machines, so this only runs when the Swift tool changes.
+on:
+  push:
+    branches: [main]
+    paths: ["swift/**"]
+  pull_request:
+    paths: ["swift/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  swift:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift build -c release --package-path swift/HoldPhotogrammetry
