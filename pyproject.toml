@@ -1,0 +1,30 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "hold-digitizer"
+version = "0.1.0"
+description = "Turn photos of a climbing hold into a 3D model ready for the SetRsoft climbing-holds dataset"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["Pillow>=10", "python-dotenv>=1.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+hold-digitizer = "hold_digitizer.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/hold_digitizer"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
