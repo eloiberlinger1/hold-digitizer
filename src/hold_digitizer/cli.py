@@ -6,10 +6,12 @@ import sys
 from pathlib import Path
 
 from .config import find_blender, load_settings
-from .dataset import HOLD_TYPES, normalize_hold_id
+from .dataset import HOLD_TYPES, HoldFolder, normalize_hold_id, validate_folder
 from .engines import ENGINES, get_engine
 from .errors import DigitizerError
+from .finalize import add_color, finalize_hold
 from .generate import generate_hold
+from .textures import parse_color
 
 
 def cmd_doctor(args: argparse.Namespace) -> int:
@@ -52,6 +54,34 @@ def cmd_generate(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_finalize(args: argparse.Namespace) -> int:
+    settings = load_settings()
+    hold_id = normalize_hold_id(args.hold_id)
+    warnings = finalize_hold(hold_id, settings)
+    for warning in warnings:
+        print(f"WARNING {warning}")
+    print(f"\nFinished: {settings.holds_dir / hold_id}")
+    if warnings:
+        print("Fix the warnings in Blender if needed, save, and run finalize again.")
+    return 0
+
+
+def cmd_add_color(args: argparse.Namespace) -> int:
+    path = add_color(normalize_hold_id(args.hold_id), parse_color(args.color), load_settings())
+    print(f"Wrote {path}")
+    return 0
+
+
+def cmd_validate(args: argparse.Namespace) -> int:
+    folder = HoldFolder(load_settings().holds_dir / normalize_hold_id(args.hold_id))
+    problems = validate_folder(folder)
+    for problem in problems:
+        print(f"PROBLEM  {problem}")
+    if not problems:
+        print(f"ok       {folder.root} matches the dataset layout")
+    return 1 if problems else 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="hold-digitizer", description="Photos of a climbing hold -> dataset-ready 3D model"
@@ -76,6 +106,19 @@ def build_parser() -> argparse.ArgumentParser:
         "--overwrite", action="store_true", help="replace the hold, keeping the old one in work/"
     )
     generate.set_defaults(run=cmd_generate)
+
+    finalize = commands.add_parser("finalize", help="cleaned hold.blend -> finished hold")
+    finalize.add_argument("hold_id")
+    finalize.set_defaults(run=cmd_finalize)
+
+    color = commands.add_parser("add-color", help="add a 360 sheet in another colour")
+    color.add_argument("hold_id")
+    color.add_argument("color", help="hex colour, for example FF8800")
+    color.set_defaults(run=cmd_add_color)
+
+    validate = commands.add_parser("validate", help="check a hold against the dataset layout")
+    validate.add_argument("hold_id")
+    validate.set_defaults(run=cmd_validate)
     return parser
 
 

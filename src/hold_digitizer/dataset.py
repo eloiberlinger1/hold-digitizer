@@ -15,6 +15,7 @@ from pathlib import Path
 from .errors import DigitizerError
 
 HOLD_TYPES = ("jug", "crimp", "sloper", "pinch", "volume", "unknown")
+STATUSES = ("", "to_render", "to_clean", "to_identify")
 METADATA_KEYS = (
     "id",
     "hold_id",
@@ -132,3 +133,47 @@ def update_metadata(folder: HoldFolder, **changes: object) -> dict:
     data["last_update"] = _now()[0]
     write_json(folder.metadata, data)
     return data
+
+
+def validate_folder(folder: HoldFolder) -> list[str]:
+    """List everything that differs from the dataset layout."""
+    if not folder.root.is_dir():
+        raise DigitizerError(f"{folder.root} not found")
+    problems = [
+        f"missing {path.name}"
+        for path in (folder.glb, folder.blend, folder.texture, folder.votes)
+        if not path.is_file()
+    ]
+    metadata = read_metadata(folder)
+    problems += [f"metadata.json: missing '{key}'" for key in METADATA_KEYS if key not in metadata]
+    if metadata.get("hold_id") != folder.hold_id:
+        problems.append("metadata.json: hold_id does not match the folder name")
+    elif metadata.get("id") != int(folder.hold_id):
+        problems.append("metadata.json: id does not match hold_id")
+    if metadata.get("type") not in HOLD_TYPES:
+        problems.append(f"metadata.json: type must be one of {', '.join(HOLD_TYPES)}")
+    if metadata.get("status") not in STATUSES:
+        problems.append("metadata.json: status must be empty, to_render, to_clean or to_identify")
+
+    color = metadata.get("color_of_scan")
+    if not isinstance(color, str) or not re.fullmatch(r"#[0-9A-F]{6}", color):
+        problems.append("metadata.json: color_of_scan must look like #FF3200")
+    elif not folder.sheet(color).is_file():
+        problems.append(f"missing 360/{folder.sheet(color).name}")
+
+    extra = metadata.get("available_colors")
+    if not isinstance(extra, list):
+        problems.append("metadata.json: available_colors must be a list")
+        extra = []
+    for value in extra:
+        if not isinstance(value, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
+            problems.append(f"metadata.json: {value!r} in available_colors must look like #FF3200")
+        elif not folder.sheet(value).is_file():
+            problems.append(f"missing 360/{folder.sheet(value).name}")
+
+    allowed = {"hold.glb", "hold.blend", "texture.png", "metadata.json", "votes.json"}
+    allowed |= {"360", "images"}
+    for path in sorted(folder.root.iterdir()):
+        if path.name not in allowed and path.name != ".DS_Store":
+            problems.append(f"unexpected file {path.name}: not part of the dataset layout")
+    return problems

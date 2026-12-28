@@ -23,7 +23,11 @@ with tempfile.TemporaryDirectory(dir="/tmp") as neutral:
         if old.packed_file:
             data = old.packed_file.data
         else:
-            with open(bpy.path.abspath(old.filepath), "rb") as handle:
+            source = bpy.path.abspath(old.filepath)
+            if not os.path.isfile(source):
+                bpy.data.images.remove(old)  # nothing to show: the picture itself is gone
+                continue
+            with open(source, "rb") as handle:
                 data = handle.read()
         path = os.path.join(neutral, f"texture{index or ''}.png")
         with open(path, "wb") as handle:
@@ -38,6 +42,16 @@ with tempfile.TemporaryDirectory(dir="/tmp") as neutral:
 
 for scene in bpy.data.scenes:
     scene.render.filepath = "//"
+    scene.render.bake.filepath = "//"
 
 # Unlike a normal save, this leaves out the window layout, which also contains paths.
-bpy.data.libraries.write(output, set(bpy.data.scenes), compress=True)
+scenes = set(bpy.data.scenes)
+bpy.data.libraries.write(output, scenes, compress=False)
+with open(output, "rb") as handle:
+    if os.path.expanduser("~").encode() in handle.read():
+        os.remove(output)
+        raise SystemExit(
+            "hold.blend still contains the path of your home folder. Look for it in custom "
+            "properties, brushes and file paths, remove it, save, and try again."
+        )
+bpy.data.libraries.write(output, scenes, compress=True)
